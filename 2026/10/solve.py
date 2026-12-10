@@ -56,7 +56,7 @@ def print_region(region):
     max_x = max([k[0] for k in region.keys()]) + 1
     max_y = max([k[1] for k in region.keys()]) + 1
     for y in range(0, max_y):
-        print(''.join([region[(x, y)] for x in range(0, max_x)]))
+        print(''.join([str(region[(x, y)]) for x in range(0, max_x)]))
 
 
 def add_step(c1, c2):
@@ -79,34 +79,47 @@ def find_shelter_per_robot(robot_pos, shelters, region):
                     heappush(states, (steps, new_pos, cur_pos))
 
 
+def calc_costs(shelters, region):
+    costs = {s: 0 for s in shelters}
+    queue = [s for s in shelters]
+    while queue:
+        p = queue.pop()
+        for s in [(0, 1), (1, 0), (0, -1), (-1, 0)]:
+            new_p = add_step(p, s)
+            if new_p in region and new_p not in costs:
+                costs[new_p] = costs[p] + 1
+                queue.append(new_p)
+
+    return costs
+
+
 def find_shelter_for_all_robots(robots, shelters, region):
-    cur_dist = sum([find_shelter_per_robot(r, shelters, region) for r in robots])
-    states = [(cur_dist, 0, robots, [None]*len(robots))]
+    allowed_places = set([k for k, v in region.items() if v != "#"])
+    costs = calc_costs(shelters, allowed_places)
+
+    my_costs = max([costs[r] for r in robots]) + 0
+    states = [(my_costs, 0, robots)]
     heapify(states)
-    seen_robot_states = {tuple(robots): cur_dist}
-    cur_min = len(region)
+
+    seen_robot_states = {tuple(robots): 0}
 
     while states:
-        dist, steps, cur_pos, prev_pos = heappop(states)
+        to_go, steps, cur_pos = heappop(states)
+
         steps += 1
-        print(dist, steps)
 
         for s in [(0,1),(1,0),(0,-1),(-1,0)]:
             new_pos = [add_step(p, s) for p in cur_pos]
-            new_pos = [p_old if region[p_new] == "#" else p_new for p_new, p_old in zip(new_pos, cur_pos)]
+            new_pos = tuple([p_new if p_new in allowed_places else p_old for p_new, p_old in zip(new_pos, cur_pos)])
 
             if all([np in shelters for np in new_pos]):
-                cur_min = min(steps, cur_min)
-                states = [s for s in states if s[1] < cur_min]
+                return steps
             else:
-                state_key = tuple(new_pos)
-                cur_dist = sum([find_shelter_per_robot(r, shelters, region) for r in new_pos])
-                better = seen_robot_states.get(state_key, len(region.keys())) > steps
-                if new_pos != prev_pos and better and steps < cur_min:
-                    seen_robot_states[state_key] = steps
-                    heappush(states, (cur_dist, steps, new_pos, cur_pos))
+                my_costs = max([costs[r] for r in new_pos]) + steps
+                if steps < seen_robot_states.get(new_pos, steps+1):
+                    seen_robot_states[new_pos] = steps
+                    heappush(states, (my_costs, steps, new_pos))
 
-    return cur_min
 
 
 def part1(data):
@@ -127,14 +140,10 @@ def part2(data):
     regions = parse_data(data)
 
     total = 1
-    # for robots, shelters, region in regions:
-    #     steps = find_shelter_for_all_robots(robots, shelters, region)
-    #     total *= steps
-    #     print(total)
-
-    robots, shelters, region = regions[0]
-    steps = find_shelter_for_all_robots(robots, shelters, region)
-    print("steps")
+    for robots, shelters, region in regions:
+        steps = find_shelter_for_all_robots(robots, shelters, region)
+        total *= steps
+        print(total, steps)
 
     return total
 
@@ -150,3 +159,4 @@ if __name__ == '__main__':
     print(part1(data.splitlines()))
     print(part2(data.splitlines()))
 
+# 28 * 908280
