@@ -157,7 +157,7 @@ def part1(data):
     return calc_print_costs(board)
 
 
-def find_complete_board(board, start_pos, seen_boards):
+def find_complete_board_naive(board, start_pos, seen_boards):
     states = [(start_pos, set(), board)]
 
     found_board = None
@@ -204,19 +204,45 @@ def find_complete_board(board, start_pos, seen_boards):
     return found_board, seen_boards
 
 
+def forms_a_closed_loop(empty, char, board):
+    pos_1, pos_2 = [add_diff(empty, s) for s in STEPS[char]]
+
+    cur_pos = pos_2 if board[pos_1] == '.' else pos_1
+    end_pos = pos_1 if cur_pos == pos_2 else pos_2
+    seen_pos = set()
+    seen_pos.add(empty)
+
+    while board[cur_pos] != '.':
+        seen_pos.add(cur_pos)
+        cur_pos = take_step(cur_pos, board[cur_pos], seen_pos)
+
+    return cur_pos == end_pos
+
+
+def find_complete_board_with_rules(board):
+    empty_spots = [k for k,v in board.items() if v == '.']
+
+    for e in empty_spots:
+        options = get_options(board, e)
+        if len(options) == 1:
+            board[e] = options[0]
+        elif len(options) == 2:
+            options = [o for o in options if not forms_a_closed_loop(e, o, board)]
+            if len(options) == 1:
+                board[e] = options[0]
+
+    return board
+
+
 def part2(data):
     board = parse_data(data)
     board = fill_in_empty_spots(board)
 
-    start_positions = [k for k,v in board.items() if v in ['.']]
-    found_board = None
+    while '.' in board.values():
+        board = find_complete_board_with_rules(board)
+        board = fill_in_empty_spots(board)
 
-    seen_boards = set()
-    while not found_board:
-        found_board, seen_boards = find_complete_board(board.copy(), start_positions.pop(), seen_boards)
-
-    print_board(found_board)
-    return calc_print_costs(found_board)
+    return calc_print_costs(board)
 
 
 if __name__ == '__main__':
