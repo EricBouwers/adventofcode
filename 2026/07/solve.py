@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 from collections import defaultdict
 
+from z3 import Real, z3
+
 test_1 = """A is at 10606,13707
 B is +17,-161 from A
 C is -91,+60 from D
@@ -105,14 +107,64 @@ def find_unknown(find, knowns, calculations):
     return knowns[find]
 
 
+def find_unknown_z3(data, to_find):
+    create_symbols = lambda x: (Real(f"{x}_x"), Real(f"{x}_y"))
+    symbols = {}
+    solver = z3.Solver()
+
+    for d in data:
+        if " is at " in d:
+            parts = d.split(" is at ")
+            r_x, r_y = symbols.get(parts[0], create_symbols(parts[0]))
+            values = [int(x) for x in parts[1].split(",")]
+
+            solver.add(r_x == values[0])
+            solver.add(r_y == values[1])
+
+        elif " from " in d:
+            parts = d.split(" ")
+            to_add = tuple([int(x) for x in parts[2].split(",")])
+            f_x, f_y = symbols.get(parts[0], create_symbols(parts[0]))
+            t_x, t_y = symbols.get(parts[-1], create_symbols(parts[-1]))
+
+            solver.add(f_x == (t_x + to_add[0]))
+            solver.add(f_y == (t_y + to_add[1]))
+
+        elif " between " in d:
+            parts = d.split(" ")
+            a = parts[0]
+            b = parts[3]
+            c = parts[5]
+
+            a_x, a_y = symbols.get(a, create_symbols(a))
+            b_x, b_y = symbols.get(b, create_symbols(b))
+            c_x, c_y = symbols.get(c, create_symbols(c))
+
+            solver.add(c_x == b_x + 2 * (a_x - b_x))
+            solver.add(c_y == b_y + 2 * (a_y - b_y))
+
+        else:
+            raise Exception("unsupported statement!")
+
+    assert solver.check() == z3.sat
+    model = solver.model()
+
+    f_x, f_y = symbols.get(to_find, create_symbols(to_find))
+    return model.evaluate(f_x), model.evaluate(f_y)
+
+
 def part1(data, find="SHOVEL"):
     knowns, calculations = parse_data(data)
-    return find_unknown(find, knowns, calculations)
+
+    naive = find_unknown(find, knowns, calculations)
+    with_z3 = find_unknown_z3(data, find)
+
+    assert naive == with_z3
+    return naive
 
 
 def part2(data):
-    knowns, calculations = parse_data(data)
-    return find_unknown('X', knowns, calculations)
+    return find_unknown_z3(data, 'X')
 
 
 
