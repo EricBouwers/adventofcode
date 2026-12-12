@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+from collections import defaultdict
 from math import inf
 from operator import lt, gt
 
@@ -17,77 +18,83 @@ acc = acc + -359"""
 test_2 = """"""
 
 
-def reverse_conditional_add(x, i, j, op):
-    result = []
+def range_add(x, i, j, op):
+    result = defaultdict(lambda: 0)
 
-    start_from_range = min((x[0] - i), (x[1] - i))
-    end_from_range = max((x[0] - i), (x[1] - i))
-
-    if op == lt:
-        if  end_from_range < j:
-            result.append((start_from_range, end_from_range))
-        if x[0] >= j:
-            result.append((x[0], x[1]))
-        if start_from_range < j < end_from_range:
-            result.append((start_from_range, j - 1))
-            result.append((j + i - 1, x[1]))
+    if op is None:
+        do_apply = x
+        dont_apply = dict()
     else:
-        if x[1] <= j:
-            result.append((x[0], x[1]))
-        if start_from_range > j:
-            result.append((start_from_range, end_from_range))
-        if start_from_range < j <= end_from_range:
-            result.append((x[0], end_from_range))
+        do_apply, dont_apply = defaultdict(lambda:0), defaultdict(lambda:0)
+
+        for (start, end), c in x.items():
+            if op == lt:
+                if start >= j:
+                    dont_apply[(start, end)] += c
+                elif end < j:
+                    do_apply[(start, end)] += c
+                else:
+                    do_apply[(start, j - 1)] += c
+                    dont_apply[(j, end)] += c
+            else:
+                if end <= j:
+                    dont_apply[(start, end)] += c
+                elif start > j:
+                    do_apply[(start, end)] += c
+                else:
+                    dont_apply[(start, j)] += c
+                    do_apply[(j + 1, end)] += c
+
+    for (s, e), c in do_apply.items():
+        result[(s + i, e + i)] = c
+
+    for (s, e), c in dont_apply.items():
+        result[(s, e)] += c
 
     return result
 
 
+def range_sub(x, i, j, op):
+    result = defaultdict(lambda: 0)
 
-def reverse_conditional_sub(x, i, j, op):
-    result = []
-
-    start_from_range = min((i - x[0]), (i - x[1]))
-    end_from_range =  max((i - x[0]), (i - x[1]))
-
-    if op == lt:
-        if  end_from_range < j:
-            result.append((start_from_range, end_from_range))
-        if x[0] >= j:
-            result.append((x[0], x[1]))
-        if start_from_range < j < end_from_range:
-            result.append((x[0], end_from_range))
+    if op is None:
+        do_apply = x
+        dont_apply = dict()
     else:
-        if x[1] <= j:
-            result.append((x[0], x[1]))
-        if start_from_range > j:
-            result.append((start_from_range, end_from_range))
-        if start_from_range < j <= end_from_range:
-            raise Exception("as")
-            # result.append((start_from_range, j))
-            # result.append((j + i - 1, x[1]))
+        do_apply, dont_apply = defaultdict(lambda: 0), defaultdict(lambda: 0)
+
+        for (start, end), c in x.items():
+            if op == lt:
+                if start >= j:
+                    dont_apply[(start, end)] += c
+                elif end < j:
+                    do_apply[(start, end)] += c
+                else:
+                    do_apply[(start, j - 1)] += c
+                    dont_apply[(j, end)] += c
+            else:
+                if end <= j:
+                    dont_apply[(start, end)] += c
+                elif start > j:
+                    do_apply[(start, end)] += c
+                else:
+                    dont_apply[(start, j)] += c
+                    do_apply[(j + 1, end)] += c
+
+    for (s, e), c in do_apply.items():
+        result[(i - e, i - s)] += c
+
+    for (s, e), c in dont_apply.items():
+        result[(s, e)] += c
 
     return result
-
-
-def create_reverse_add(i, j, op):
-    if op is not None:
-        return lambda x: reverse_conditional_add(x, i, j, op)
-    else:
-        return lambda x: [(x[0] - i, x[1] - i)]
-
-
-def create_reverse_sub(i, j, op):
-    if op is not None:
-        return lambda x: reverse_conditional_sub(x, i, j, op)
-    else:
-        return lambda x: [(i - x[0], i - x[1])]
-
 
 def create_add_for_range(i, j, op):
-    if op is not None:
-        return lambda x:  range_conditional_add(x, i, j, op)
-    else:
-        return lambda x: [((x + i), (x + i))]
+    return lambda x:  range_add(x, i, j, op)
+
+
+def create_sub_for_range(i, j, op):
+    return lambda x:  range_sub(x, i, j, op)
 
 
 def create_add(i, j, op):
@@ -139,24 +146,6 @@ def parse_data_for_ranges(data):
     return statements
 
 
-def reverse_parse_data(data):
-    statements = []
-    for d in data:
-        op, j = None, None
-        parts = d.split(" ")
-        if "if" in d:
-            op = lt if "<" in d else gt
-            j = int(parts[-1])
-
-        if "+" in d:
-            statements.append(create_reverse_add(int(parts[4]), j, op))
-        elif '-' in d:
-            statements.append(create_reverse_sub(int(parts[2]), j, op))
-
-
-    return statements[::-1]
-
-
 def find_location_id(id, statements):
     acc = id
     for s in statements:
@@ -189,29 +178,20 @@ def part1(data):
 
 
 def part2(data):
-    rev_statements = reverse_parse_data(data)
-    statements = parse_data(data)
-    range_statemenges = parse_data_for_ranges(data)
+    range_statements = parse_data_for_ranges(data)
 
-    acc = {(-inf,inf)}
+    acc = defaultdict(lambda: 0)
+    acc[(-inf, inf)] = 1
 
-    for i, s in enumerate(rev_statements):
-        new_acc = set()
-        for a in acc:
-            new_acc.update(s(a))
-        acc = set(merge_ranges(new_acc))
-        # numbers = sorted(set([x for f,t in acc for x in range(f,t+1) ]))
-        # print(i, len(numbers), numbers)
-        print(i, len(acc))
+    for i, s in enumerate(range_statements):
+        acc = s(acc)
 
     total = 0
-    for r1, r2 in acc:
-        total += (r2 - r1) + 1
-
-    print(total)
+    for (r1, r2), c in acc.items():
+        if r1 <= 2026 <= r2:
+            total += c
 
     return total
-
 
 
 if __name__ == '__main__':
@@ -223,5 +203,5 @@ if __name__ == '__main__':
         data = f.read()
 
     print(part1(data.splitlines()))
-    # print(part2(data.splitlines()))
+    print(part2(data.splitlines()))
 
